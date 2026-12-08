@@ -1,0 +1,6 @@
+{
+  "name": "AutoHire Framework",
+  "description": "An automated job search framework that finds jobs, tailors resumes, creates cover letters, and tracks applications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
