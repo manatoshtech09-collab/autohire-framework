@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- PRIMITIVES & VALIDATION HELPERS ---
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function existing() { return resource.data; }
+    function incoming() { return request.resource.data; }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['email']) 
+        && data.email is string && data.email.size() <= 200
+        && (data.keys().hasAll(['name']) ? (data.name is string && data.name.size() <= 100) : true)
+        && (data.keys().hasAll(['linkedInUrl']) ? (data.linkedInUrl is string && data.linkedInUrl.size() <= 500) : true)
+        && (data.keys().hasAll(['targetRole']) ? (data.targetRole is string && data.targetRole.size() <= 200) : true)
+        && (data.keys().hasAll(['targetLocation']) ? (data.targetLocation is string && data.targetLocation.size() <= 200) : true)
+        && (data.keys().hasAll(['automationEnabled']) ? data.automationEnabled is bool : true)
+        && (data.keys().hasAll(['emailAlertsEnabled']) ? data.emailAlertsEnabled is bool : true)
+        && (data.keys().hasAll(['emailAlertFrequency']) ? data.emailAlertFrequency is string : true)
+        && (data.keys().hasAll(['createdAt']) ? (data.createdAt is timestamp || data.createdAt is number) : true); 
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll(['company', 'role', 'status', 'createdAt'])
+        && data.company is string && data.company.size() <= 200
+        && data.role is string && data.role.size() <= 200
+        && data.status is string && data.status in ["Saved", "Applied", "Interviewing", "Offer", "Rejected"]
+        && (data.keys().hasAll(['source']) ? (data.source is string && data.source.size() <= 200) : true)
+        && (data.keys().hasAll(['jobUrl']) ? (data.jobUrl is string && data.jobUrl.size() <= 500) : true)
+        && (data.keys().hasAll(['relevancyScore']) ? data.relevancyScore is number : true)
+        && (data.keys().hasAll(['isAutomated']) ? data.isAutomated is bool : true)
+        && (data.keys().hasAll(['jobDescription']) ? (data.jobDescription is string && data.jobDescription.size() <= 50000) : true)
+        && (data.keys().hasAll(['resumeId']) ? (data.resumeId is string && data.resumeId.size() <= 128) : true)
+        && (data.keys().hasAll(['coverLetter']) ? (data.coverLetter is string && data.coverLetter.size() <= 50000) : true)
+        && (data.keys().hasAll(['followUpDate']) ? true : true) // Ignoring exact timestamp type for simplicity
+        && (data.keys().hasAll(['updatedAt']) ? true : true);
+    }
+
+    function isValidResume(data) {
+      return data.keys().hasAll(['name', 'content', 'createdAt'])
+        && data.name is string && data.name.size() <= 200
+        && data.content is string && data.content.size() <= 50000
+        && (data.keys().hasAll(['base']) ? data.base is bool : true)
+        && (data.keys().hasAll(['isDefault']) ? data.isDefault is bool : true)
+        && (data.keys().hasAll(['updatedAt']) ? true : true);
+    }
+
+    function isValidHistory(data) {
+      return data.keys().hasAll(['status', 'createdAt'])
+        && data.status is string && data.status.size() <= 200
+        && (data.keys().hasAll(['note']) ? (data.note is string && data.note.size() <= 10000) : true)
+        && (data.createdAt is timestamp || data.createdAt is number);
+    }
+
+    // --- USERS ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      // No blanket list.
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+                    && isValidUser(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId
+                    && isValidUser(incoming());
+      
+      // --- APPLICATIONS ---
+      match /applications/{applicationId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId; // Parent path requires user ID
+        
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && request.auth.uid == userId
+                      && isValidApplication(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && request.auth.uid == userId
+                      && isValidApplication(incoming());
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && request.auth.uid == userId;
+
+        match /history/{historyId} {
+          allow get: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && isValidId(historyId) && request.auth.uid == userId;
+          allow list: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && request.auth.uid == userId;
+          allow create: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && isValidId(historyId) && request.auth.uid == userId
+                        && isValidHistory(incoming());
+          allow update: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && isValidId(historyId) && request.auth.uid == userId
+                        && isValidHistory(incoming());
+          allow delete: if isSignedIn() && isValidId(userId) && isValidId(applicationId) && isValidId(historyId) && request.auth.uid == userId;
+        }
+      }
+
+      // --- RESUMES ---
+      match /resumes/{resumeId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(resumeId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId; 
+        
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(resumeId) && request.auth.uid == userId
+                      && isValidResume(incoming());
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(resumeId) && request.auth.uid == userId
+                      && isValidResume(incoming());
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(resumeId) && request.auth.uid == userId;
+      }
+
+      // --- EMAIL ALERTS ---
+      match /emailAlerts/{emailAlertId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(emailAlertId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(emailAlertId) && request.auth.uid == userId;
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(emailAlertId) && request.auth.uid == userId;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(emailAlertId) && request.auth.uid == userId;
+      }
+    }
+  }
+}
