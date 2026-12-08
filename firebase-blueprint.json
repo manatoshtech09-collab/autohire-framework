@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User's basic profile details.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "linkedInUrl": { "type": "string" },
+        "targetRole": { "type": "string" },
+        "targetLocation": { "type": "string" },
+        "automationEnabled": { "type": "boolean" },
+        "createdAt": { "type": "number", "description": "Timestamp" }
+      },
+      "required": ["email"]
+    },
+    "JobApplication": {
+      "title": "Job Application",
+      "description": "Tracks an application to a specific job.",
+      "type": "object",
+      "properties": {
+        "company": { "type": "string" },
+        "role": { "type": "string" },
+        "jobDescription": { "type": "string" },
+        "status": { "type": "string", "enum": ["Saved", "Applied", "Interviewing", "Offer", "Rejected"] },
+        "source": { "type": "string" },
+        "relevancyScore": { "type": "number" },
+        "isAutomated": { "type": "boolean" },
+        "resumeId": { "type": "string" },
+        "coverLetter": { "type": "string" },
+        "followUpDate": { "type": "number", "description": "Timestamp" },
+        "createdAt": { "type": "number", "description": "Timestamp" },
+        "updatedAt": { "type": "number", "description": "Timestamp" }
+      },
+      "required": ["company", "role", "status", "createdAt"]
+    },
+    "Resume": {
+      "title": "Tailored Resume",
+      "description": "A tailored version of the resume.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "e.g., Software Engineer - Google" },
+        "content": { "type": "string", "description": "Markdown content of resume" },
+        "base": { "type": "boolean" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "content", "createdAt"]
+    },
+    "ApplicationHistory": {
+      "title": "Application History",
+      "description": "Tracking history and notes for an application.",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles"
+    },
+    "/users/{userId}/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "Subcollection of job applications per user"
+    },
+    "/users/{userId}/applications/{applicationId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ApplicationHistory" },
+      "description": "Subcollection of job application history per user"
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/Resume" },
+      "description": "Subcollection of tailored resumes per user"
+    }
+  }
+}
